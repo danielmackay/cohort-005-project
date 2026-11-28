@@ -36,6 +36,16 @@ name: Agent — Review A Pull Request
 #   original PR gets the `agent:blocked` label, because a person has to pick
 #   which to keep.
 #
+# THE VERDICT IS FOR A PERSON WITH A MINUTE
+#   The agent hands back each finding as data, sorted into a kind: fixed,
+#   decision, nit, or follow-up. Code renders the verdict from that
+#   (review/render-verdict.ts), so every verdict has the same shape. The
+#   headline says whether a person is needed, the decisions come next with a
+#   link to each one's inline comment, and the rest is folded away. A
+#   follow-up (a problem the PR did not introduce) becomes an issue labelled
+#   `review:follow-up`, not a PR comment. A PR with decisions gets
+#   `agent:needs-decision`.
+#
 # HOW IT ENDS: THE PR GOES READY
 #   The implementer opens every PR as a draft, and the draft means "nobody
 #   has read this yet". Once the verdict is posted, somebody has. So the last
@@ -47,8 +57,10 @@ name: Agent — Review A Pull Request
 #   secrets.CLAUDE_CODE_OAUTH_TOKEN — the agent's auth token.
 #   secrets.FACTORY_PAT — the factory's one token. Only the steps that call
 #     GitHub get it; the agent's step does not. It pushes the review's
-#     commits and posts its verdict and inline comments, so it needs
-#     Contents and Pull requests: write. Keeping it out of the agent's
+#     commits, posts its verdict and inline comments, and files follow-up
+#     issues, so it needs Contents, Pull requests and Issues: write. The
+#     implement workflow already needs Issues, so the same token has it.
+#     Keeping it out of the agent's
 #     environment is tidiness, not a wall: the agent shares the machine with
 #     the steps that push and post. The real defence is who can reach the
 #     agent — same-repo PRs only, and a label only a collaborator can apply.
@@ -111,8 +123,13 @@ jobs:
             --description "An agent is working on this right now" || true
           gh label create "agent:blocked" --color B60205 \
             --description "An agent run failed here. Its comment says how to retry" || true
+          gh label create "agent:needs-decision" --color D93F0B \
+            --description "The review left decisions only a person can make" || true
+          gh label create "review:follow-up" --color C5DEF5 \
+            --description "A problem a review found that its PR did not introduce" || true
           gh pr edit "$PR_NUMBER" --remove-label "agent:review" || true
           gh pr edit "$PR_NUMBER" --remove-label "agent:blocked" || true
+          gh pr edit "$PR_NUMBER" --remove-label "agent:needs-decision" || true
           gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
 
       - name: Checkout the pull request
@@ -246,6 +263,77 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
 
+      - name: Post the inline comments
+        # One review, event COMMENT, with a comment on each line the agent
+        # left a decision or a nit on. They go where the fixes went: the
+        # fallback PR if the push was rejected. review.ts already kept every
+        # comment inside the diff, because GitHub rejects the whole review for
+        # one outside it. The comments GitHub created are read back, so the
+        # verdict can link to each one instead of repeating it.
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+          TARGET: ${{ steps.fallback.outputs.number || github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/review-comments.json"
+          links="$RUNNER_TEMP/review-comment-links.json"
+          if [ "$(jq '.comments | length' "$review")" -eq 0 ]; then
+            echo "No inline comments: the review fixed or passed everything."
+            echo '[]' > "$links"
+            exit 0
+          fi
+          id="$(gh api --method POST "repos/$GH_REPO/pulls/$TARGET/reviews" \
+            --input "$review" --jq .id)"
+          gh api --paginate "repos/$GH_REPO/pulls/$TARGET/reviews/$id/comments" \
+            --jq '.[] | {path, body, url: .html_url}' | jq -s . > "$links"
+
+      - name: File the follow-up issues
+        # A follow-up is a problem this PR did not introduce: pre-existing, or
+        # moved unchanged. It goes to an issue labelled `review:follow-up`,
+        # not onto the PR, where nobody would fix it. A re-run finds the issue
+        # it already filed by the marker in its body. The label starts no
+        # workflow: a person triages the follow-ups and labels the ones worth
+        # building.
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_PAT }}
+        run: |
+          set -euo pipefail
+          followups="$RUNNER_TEMP/follow-ups.json"
+          out="$RUNNER_TEMP/follow-up-issues.json"
+          if [ "$(jq 'length' "$followups")" -eq 0 ]; then
+            echo '[]' > "$out"
+            exit 0
+          fi
+          existing="$(gh issue list --label "review:follow-up" --state all \
+            --limit 1000 --json url,body)"
+          for i in $(seq 0 $(( $(jq 'length' "$followups") - 1 ))); do
+            key="$(jq -r ".[$i].key" "$followups")"
+            marker="$(jq -r ".[$i].marker" "$followups")"
+            url="$(jq -r --arg m "$marker" \
+              '[.[] | select(.body | contains($m))][0].url // empty' <<<"$existing")"
+            if [ -z "$url" ]; then
+              jq -r ".[$i].body" "$followups" > /tmp/follow-up-body.md
+              url="$(gh issue create --label "review:follow-up" \
+                --title "$(jq -r ".[$i].title" "$followups")" \
+                --body-file /tmp/follow-up-body.md)" || {
+                echo "::warning::Could not file the follow-up $key."
+                continue
+              }
+            fi
+            jq -n --arg key "$key" --arg url "$url" '{key: $key, url: $url}'
+          done | jq -s . > "$out"
+
+      - name: Render the verdict
+        # No token in this step: it runs the PR's own script, so it only reads
+        # the files above and writes the verdict. With no review output it
+        # writes nothing, and the next step posts the "no verdict" note.
+        id: render
+        if: always()
+        env:
+          OUTPUT_DIR: ${{ runner.temp }}
+          VERDICT_FILE: /tmp/review-verdict.md
+        run: npx tsx .sandcastle/agent-workflows/review/render-verdict-cli.ts
+
       - name: Post the verdict on the pull request
         if: always()
         env:
@@ -278,40 +366,23 @@ jobs:
           for png in /tmp/evidence/*.png; do attach+=(--attach "$png"); done
           gh pr comment "$PR_NUMBER" --body-file /tmp/review-verdict.md "${attach[@]}"
 
-      - name: Post the inline comments
-        # One review, event COMMENT, with a comment on each line the agent
-        # left a finding on. They go where the fixes went: the fallback PR if
-        # the push was rejected. review.ts already dropped every comment
-        # outside the diff, because GitHub rejects the whole review for one.
+      - name: Label the decisions
+        # `agent:needs-decision` makes the PRs waiting on a person show up in
+        # the PR list without opening each one.
+        if: steps.render.outputs.decisions != '' && steps.render.outputs.decisions != '0'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-          TARGET: ${{ steps.fallback.outputs.number || github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          review="$RUNNER_TEMP/review-comments.json"
-          if [ "$(jq '.comments | length' "$review")" -eq 0 ]; then
-            echo "No inline comments: the review fixed or passed everything."
-            exit 0
-          fi
-          gh api --method POST "repos/$GH_REPO/pulls/$TARGET/reviews" \
-            --input "$review" --silent
+        run: gh pr edit "$PR_NUMBER" --add-label "agent:needs-decision"
 
       - name: Mark the pull request ready
         # No `always()` here. If the agent broke, nobody has read the PR, so
         # it stays a draft. And it goes ready only when a real verdict was
-        # posted: the fallback note above is not a review. The verdict's own
-        # `## Standards:` heading is how we tell. Pass or fail does not
-        # matter. This step runs nothing the agent or the PR wrote: it reads
-        # the verdict as text and calls `gh`.
+        # rendered: the fallback note above is not a review. Pass or fail does
+        # not matter.
+        if: steps.render.outputs.verdict == 'true'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_PAT }}
-        run: |
-          set -euo pipefail
-          if grep -q '## Standards:' /tmp/review-verdict.md; then
-            gh pr ready "$PR_NUMBER"
-          else
-            echo "No verdict, so the PR stays a draft."
-          fi
+        run: gh pr ready "$PR_NUMBER"
 
       - name: Mark blocked on failure or a rejected push
         # A rejected push is blocked too: the fixes are on another branch, and

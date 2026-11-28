@@ -12,7 +12,7 @@
     "dev": "react-router dev",
     "start": "react-router-serve ./build/server/index.js",
     "request-logger": "tsx request-logger/proxy.ts",
-    "typecheck": "react-router typegen && node node_modules/typescript-7/bin/tsc --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo",
+    "typecheck": "react-router typegen && node node_modules/typescript-7/bin/tsc --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo && node node_modules/typescript-7/bin/tsc -p .sandcastle/agent-workflows/tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/tsbuildinfo-factory",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:mutation": "tsx scripts/mutate-diff.ts",
