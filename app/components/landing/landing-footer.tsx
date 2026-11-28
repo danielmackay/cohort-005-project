@@ -43,19 +43,22 @@ export function ClosingCallToAction({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-const LINKS = [
-  { heading: "Learn", items: [{ to: "/courses", label: "All courses" }] },
-  {
-    heading: "Account",
-    items: [
-      { to: "/login", label: "Log in" },
-      { to: "/signup", label: "Sign up" },
-      { to: "/dashboard", label: "Dashboard" },
-    ],
-  },
-];
+function footerLinks(signedIn: boolean) {
+  return [
+    { heading: "Learn", items: [{ to: "/courses", label: "All courses" }] },
+    {
+      heading: "Account",
+      items: signedIn
+        ? [{ to: "/dashboard", label: "Dashboard" }]
+        : [
+            { to: "/login", label: "Log in" },
+            { to: "/signup", label: "Sign up" },
+          ],
+    },
+  ];
+}
 
-export function LandingFooter() {
+export function LandingFooter({ signedIn }: { signedIn: boolean }) {
   return (
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-6 py-14 sm:flex-row sm:justify-between">
@@ -72,7 +75,7 @@ export function LandingFooter() {
           </p>
         </div>
         <div className="flex gap-16">
-          {LINKS.map((group) => (
+          {footerLinks(signedIn).map((group) => (
             <div key={group.heading}>
               <p className="text-sm font-medium">{group.heading}</p>
               <ul className="mt-3 space-y-2 text-sm text-muted-foreground">

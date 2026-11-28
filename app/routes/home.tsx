@@ -80,7 +80,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         <FeaturedCourses courses={featuredCourses} />
         <ClosingCallToAction signedIn={signedIn} />
       </main>
-      <LandingFooter />
+      <LandingFooter signedIn={signedIn} />
 
       <DevUI
         users={users}
