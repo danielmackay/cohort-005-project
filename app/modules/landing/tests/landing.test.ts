@@ -148,9 +148,9 @@ describe("stats", () => {
     addLessons(second.id, [1, 1]);
     addLessons(draft.id, [7]);
 
-    const learner = addUser();
-    enroll(learner.id, base.course.id);
-    enroll(learner.id, second.id);
+    const student = addUser();
+    enroll(student.id, base.course.id);
+    enroll(student.id, second.id);
     enroll(base.user.id, base.course.id);
     enroll(addUser().id, draft.id);
 
@@ -158,7 +158,7 @@ describe("stats", () => {
       courses: 2,
       lessons: 4,
       instructors: 2,
-      learners: 2,
+      students: 2,
     });
   });
 
@@ -169,7 +169,7 @@ describe("stats", () => {
       courses: 0,
       lessons: 0,
       instructors: 0,
-      learners: 0,
+      students: 0,
     });
   });
 });

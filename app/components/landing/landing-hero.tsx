@@ -49,7 +49,7 @@ function HeroStats({ stats }: { stats: LandingStats }) {
     { value: stats.courses, label: "Courses" },
     { value: stats.lessons, label: "Lessons" },
     { value: stats.instructors, label: "Instructors" },
-    { value: stats.learners, label: "Learners" },
+    { value: stats.students, label: "Students" },
   ];
   const format = new Intl.NumberFormat("en");
 

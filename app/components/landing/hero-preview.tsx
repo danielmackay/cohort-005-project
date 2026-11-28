@@ -3,7 +3,7 @@ import { CourseImage } from "~/components/course-image";
 import type { FeaturedCourse } from "~/modules/landing";
 
 // Illustrative only: a picture of a lesson in progress, built from a real
-// course so the visitor sees the catalogue, not stock art.
+// course so the page shows the catalogue, not stock art.
 const OUTLINE = [
   { title: "Getting set up", state: "done" },
   { title: "Core concepts", state: "done" },

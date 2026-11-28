@@ -14,7 +14,7 @@ import {
 // ─── Landing ───
 // What the public landing page shows: the newest published courses and the
 // headline figures. Only published courses count, so a draft never shows up
-// in a number or a card a visitor can see.
+// in a number or a card anyone can see.
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
@@ -35,7 +35,7 @@ export type LandingStats = {
   courses: number;
   lessons: number;
   instructors: number;
-  learners: number;
+  students: number;
 };
 
 export type Landing = {
@@ -105,13 +105,13 @@ function getStats(db: Db): LandingStats {
     .innerJoin(courses, and(eq(modules.courseId, courses.id), isPublished))
     .all();
 
-  const [learnerTotal] = db
-    .select({ learners: countDistinct(enrollments.userId) })
+  const [studentTotal] = db
+    .select({ students: countDistinct(enrollments.userId) })
     .from(enrollments)
     .innerJoin(courses, and(eq(enrollments.courseId, courses.id), isPublished))
     .all();
 
-  return { ...catalogue, ...lessonTotal, ...learnerTotal };
+  return { ...catalogue, ...lessonTotal, ...studentTotal };
 }
 
 export function getLanding(db: Db): Landing {
