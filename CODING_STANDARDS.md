@@ -20,6 +20,12 @@ a type and you do not check it again. Coerce numbers through the schema, not
 `Number()`: `Number("")` is `0`, and an empty `lessonId` once opened lesson 0
 for every learner.
 
+A client that checks or previews input before it is sent (a character count,
+a "changed" flag, a disabled Save button) uses the server's own normaliser,
+exported from the same place, not a second copy. The Note editor compared
+untrimmed text with the trimmed body the server stored, so a saved note that
+ended in a space read "Unsaved changes" for good.
+
 ## Check permission in the action, not only the loader
 
 A loader guard does not protect an action. They are separate requests. For a
@@ -41,10 +47,6 @@ instructor analytics route only; apply it to every other module by hand. See
 Test setup calls the module's own functions. When the function you need does
 not exist, add it to the module rather than inserting rows directly, so a
 change to how the module stores its data leaves its tests alone.
-
-## Keep files under 5000 tokens
-
-Keep every file under 5000 tokens.
 
 ## Wrap related writes in a transaction
 
@@ -80,7 +82,8 @@ files and `"Pending"` in one.
 
 A function that calls `Date.now()` cannot be tested at a fixed moment. Take
 the time as an argument. The refund window tests failed every night at
-midnight until we did this.
+midnight until we did this. `npm run lint:oxlint` enforces this in module
+code (`app/modules/*/lib/`); apply it everywhere else by hand.
 
 ## Keep secrets on the server
 
@@ -106,6 +109,15 @@ const [count, setCount] = useState(rows.length);
 const [items, setItems] = useState(rows);
 const count = items.length;
 ```
+
+## Reset local state when its entity changes
+
+A component that keeps a draft or a copy of one entity's data in state is
+keyed by that entity's id where it is rendered:
+`<LessonNote key={lesson.id} />`. React Router keeps a component mounted when
+you move between two URLs of the same route, so without the key, the state
+outlives the entity. Lesson 18's unsaved note showed up on lesson 19, offering
+to save itself there.
 
 ## A comment explains why
 

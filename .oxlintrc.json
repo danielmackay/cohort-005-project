@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "jsx-a11y", "import", "vitest"],
-  "jsPlugins": ["./lint-rules/sql-raw.js"],
+  "jsPlugins": ["./lint-rules/sql-raw.js", "./lint-rules/inject-clock.js"],
   "categories": {
     "correctness": "error"
   },
@@ -100,6 +100,30 @@
       ],
       "rules": {
         "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": ["app/modules/*/lib/**"],
+      "rules": {
+        "clock/no-ambient-time": "error"
+      }
+    },
+    // Shared components take props with their own types. A component that
+    // imports a route's generated types can only ever serve that one route.
+    {
+      "files": ["app/components/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/+types/*"],
+                "message": "Components must not import a route's generated types. Give the props their own type, or keep the component next to its route."
+              }
+            ]
+          }
+        ]
       }
     },
     {

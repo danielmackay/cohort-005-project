@@ -11,22 +11,22 @@ Leave the human reviewer as little as possible. Fix every finding you can on
 `{{BRANCH}}`, and commit each fix through the pre-commit hook. The workflow
 pushes your commits. Leave `.github/` untouched.
 
-Every finding you leave unfixed becomes an inline comment on its file and
-line. You will be asked for them as structured output.
+Sort every finding into one kind as you go. The human reads your verdict in
+that order, so the sorting is the review's most important output:
 
-Write your verdict on the branch, after your fixes, to /tmp/review-verdict.md:
+- **fixed**: you fixed it, in a commit on the branch.
+- **decision**: only a person can settle it: a product call, a trade-off, a
+  rule that may not apply here. Phrase it as the question they answer.
+- **follow-up**: a real problem this PR did not introduce, such as
+  pre-existing code or code moved unchanged. It becomes an issue.
+- **nit**: minor, and safe to ignore.
 
-    ## Standards: PASS | CHANGES REQUESTED
-    One line of reasoning, then the findings, worst first: each one fixed
-    (its commit) or left (its file and line), citing the rule by heading.
+When you are done, you will be asked for the verdict as structured output:
+each axis's status with one sentence of reasoning, every finding, the rules
+you wanted and could not find (the retro reads these), and the checks you
+ran after your last fix. The workflow renders the verdict comment from it,
+links each decision and nit to an inline comment on its line, and files the
+follow-ups.
 
-    ## Spec: PASS | CHANGES REQUESTED
-    One line of reasoning, then the findings, fixed or left.
-
-    ## Rules this review wanted and could not find
-    Anything you wanted to fail the change for that no standard covers.
-    The retro reads this list.
-
-When the change shows in the UI, save screenshots as PNGs in /tmp/evidence/.
-Reference each in the verdict by its absolute path, e.g.
-`![after](/tmp/evidence/after.png)`. The workflow uploads them.
+When the change shows in the UI, save screenshots as PNGs in /tmp/evidence/
+and name them in the structured output. The workflow uploads them.

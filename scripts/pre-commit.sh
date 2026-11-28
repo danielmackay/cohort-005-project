@@ -17,6 +17,9 @@ run() {
 run lint-staged npx lint-staged --no-stash --no-hide-partially-staged
 run typecheck npm run --silent typecheck
 run boundaries npm run --silent lint:boundaries
+if git diff --cached --name-only | grep -qx '.oxlintrc.json'; then
+  run lint-exemptions npx tsx scripts/check-lint-exemptions.ts
+fi
 wait
 
 status=0
