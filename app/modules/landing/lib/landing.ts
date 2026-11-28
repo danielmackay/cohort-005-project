@@ -64,8 +64,6 @@ function getFeaturedCourses(db: Db): FeaturedCourse[] {
     .limit(FEATURED_COURSE_COUNT)
     .all();
 
-  if (newest.length === 0) return [];
-
   const lessonCounts = new Map(
     db
       .select({ courseId: modules.courseId, lessonCount: count(lessons.id) })
@@ -88,35 +86,32 @@ function getFeaturedCourses(db: Db): FeaturedCourse[] {
   }));
 }
 
+// An aggregate with no GROUP BY always returns exactly one row, even over no
+// rows at all, so each query below is destructured without a fallback.
 function getStats(db: Db): LandingStats {
-  const catalogue = db
+  const [catalogue] = db
     .select({
       courses: count(courses.id),
       instructors: countDistinct(courses.instructorId),
     })
     .from(courses)
     .where(isPublished)
-    .get();
+    .all();
 
-  const lessonTotal = db
+  const [lessonTotal] = db
     .select({ lessons: count(lessons.id) })
     .from(lessons)
     .innerJoin(modules, eq(lessons.moduleId, modules.id))
     .innerJoin(courses, and(eq(modules.courseId, courses.id), isPublished))
-    .get();
+    .all();
 
-  const learnerTotal = db
+  const [learnerTotal] = db
     .select({ learners: countDistinct(enrollments.userId) })
     .from(enrollments)
     .innerJoin(courses, and(eq(enrollments.courseId, courses.id), isPublished))
-    .get();
+    .all();
 
-  return {
-    courses: catalogue?.courses ?? 0,
-    instructors: catalogue?.instructors ?? 0,
-    lessons: lessonTotal?.lessons ?? 0,
-    learners: learnerTotal?.learners ?? 0,
-  };
+  return { ...catalogue, ...lessonTotal, ...learnerTotal };
 }
 
 export function getLanding(db: Db): Landing {
